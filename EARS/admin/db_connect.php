@@ -140,13 +140,13 @@ class CompatMysqli
     public function seedIfEmpty($forceReset = false)
     {
         if ($forceReset) {
-            $this->pdo->exec('DROP TABLE IF EXISTS attendance');
-            $this->pdo->exec('DROP TABLE IF EXISTS employee');
-            $this->pdo->exec('DROP TABLE IF EXISTS users');
+            $this->pdo->exec('DROP TABLE IF EXISTS ears_attendance');
+            $this->pdo->exec('DROP TABLE IF EXISTS ears_employee');
+            $this->pdo->exec('DROP TABLE IF EXISTS ears_users');
         }
 
         $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS employee (
+            'CREATE TABLE IF NOT EXISTS ears_employee (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 employee_no TEXT NOT NULL UNIQUE,
                 firstname TEXT NOT NULL,
@@ -158,7 +158,7 @@ class CompatMysqli
         );
 
         $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS attendance (
+            'CREATE TABLE IF NOT EXISTS ears_attendance (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 employee_id INTEGER NOT NULL,
                 log_type INTEGER NOT NULL,
@@ -168,7 +168,7 @@ class CompatMysqli
         );
 
         $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS users (
+            'CREATE TABLE IF NOT EXISTS ears_users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
                 password TEXT NOT NULL,
@@ -177,10 +177,10 @@ class CompatMysqli
             )'
         );
 
-        $empCount = (int) $this->pdo->query('SELECT COUNT(*) FROM employee')->fetchColumn();
+        $empCount = (int) $this->pdo->query('SELECT COUNT(*) FROM ears_employee')->fetchColumn();
         if ($empCount === 0) {
             $this->pdo->exec(
-                "INSERT OR IGNORE INTO employee (id, employee_no, firstname, middlename, lastname, department, position) VALUES
+                "INSERT OR IGNORE INTO ears_employee (id, employee_no, firstname, middlename, lastname, department, position) VALUES
                 (2, '2020-3438', 'Mario', '', 'Speedwagon', 'IT', 'Programmer'),
                 (3, '2020-5819', 'John', '', 'Smith', 'IT', 'Programmer'),
                 (5, '2020-2677', 'Paige', '', 'Turner', 'IT', 'Admin'),
@@ -188,20 +188,20 @@ class CompatMysqli
             );
         }
 
-        $attCount = (int) $this->pdo->query('SELECT COUNT(*) FROM attendance')->fetchColumn();
+        $attCount = (int) $this->pdo->query('SELECT COUNT(*) FROM ears_attendance')->fetchColumn();
         if ($attCount === 0 && $empCount === 0) {
             $this->pdo->exec(
-                "INSERT OR IGNORE INTO attendance (id, employee_id, log_type, datetime_log, date_updated) VALUES
+                "INSERT OR IGNORE INTO ears_attendance (id, employee_id, log_type, datetime_log, date_updated) VALUES
                 (1, 2, 1, '2026-12-01 09:00:00', '2026-12-01 09:00:00'),
                 (2, 2, 2, '2026-12-01 12:00:00', '2026-12-01 12:00:00'),
                 (3, 3, 1, '2026-12-01 09:05:00', '2026-12-01 09:05:00')"
             );
         }
 
-        $usrCount = (int) $this->pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+        $usrCount = (int) $this->pdo->query('SELECT COUNT(*) FROM ears_users')->fetchColumn();
         if ($usrCount === 0) {
             $this->pdo->exec(
-                "INSERT OR IGNORE INTO users (id, username, password, firstname, lastname) VALUES
+                "INSERT OR IGNORE INTO ears_users (id, username, password, firstname, lastname) VALUES
                 (1, 'admin', 'admin123', 'Admin', 'Administrator'),
                 (2, 'Sample', 'sample123', 'Sample', 'Sample')"
             );
@@ -477,9 +477,9 @@ class Database
             }
         }
 
-        $hasAllTables = in_array('users', $existing, true)
-            && in_array('employee', $existing, true)
-            && in_array('attendance', $existing, true);
+        $hasAllTables = in_array('ears_users', $existing, true)
+            && in_array('ears_employee', $existing, true)
+            && in_array('ears_attendance', $existing, true);
 
         if (!$hasAllTables) {
             $sqlFile = dirname(__DIR__) . '/database/attendance.sql';
@@ -495,13 +495,13 @@ class Database
             }
         }
 
-        // Ensure default admin account exists even if users table was pre-created empty
-        $usrRes = $this->conn->query("SELECT COUNT(*) AS cnt FROM `users`");
+        // Ensure default admin account exists even if ears_users table was pre-created empty
+        $usrRes = $this->conn->query("SELECT COUNT(*) AS cnt FROM `ears_users`");
         if ($usrRes && $usrRes instanceof mysqli_result) {
             $usrRow = $usrRes->fetch_assoc();
             if ((int) ($usrRow['cnt'] ?? 0) === 0) {
                 $this->conn->query(
-                    "INSERT IGNORE INTO `users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
+                    "INSERT IGNORE INTO `ears_users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
                     (1, 'admin', 'admin123', 'Admin', 'Administrator'),
                     (2, 'Sample', 'sample123', 'Sample', 'Sample')"
                 );

@@ -17,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $freshReset = !empty($_POST['fresh_reset']);
         $conn->seedIfEmpty($freshReset);
         $importLogs[] = $freshReset
-            ? 'Dropped and re-seeded built-in SQLite tables (attendance, employee, users).'
-            : 'Verified and seeded built-in SQLite tables (attendance, employee, users).';
+            ? 'Dropped and re-seeded built-in SQLite tables (ears_attendance, ears_employee, ears_users).'
+            : 'Verified and seeded built-in SQLite tables (ears_attendance, ears_employee, ears_users).';
         $importDone = true;
     } elseif (!file_exists($sqlPath)) {
         $importErrors[] = 'SQL dump file not found at database/attendance.sql.';
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $importLogs[] = 'SET FOREIGN_KEY_CHECKS = 0 enabled.';
 
         if ($freshReset) {
-            foreach (array('attendance', 'employee', 'users') as $tbl) {
+            foreach (array('ears_attendance', 'ears_employee', 'ears_users') as $tbl) {
                 if ($conn->query("DROP TABLE IF EXISTS `{$tbl}`")) {
                     $importLogs[] = "Dropped existing table `{$tbl}`.";
                 } else {
@@ -105,7 +105,7 @@ if ($connected && $conn) {
         }
     }
 
-    foreach (array('users', 'employee', 'attendance') as $expectedTable) {
+    foreach (array('ears_users', 'ears_employee', 'ears_attendance') as $expectedTable) {
         if (in_array($expectedTable, $tablesFound, true)) {
             $cntRes = $conn->query("SELECT COUNT(*) AS cnt FROM `{$expectedTable}`");
             if ($cntRes && ears_is_result($cntRes)) {
@@ -115,8 +115,8 @@ if ($connected && $conn) {
         }
     }
 
-    if (in_array('users', $tablesFound, true)) {
-        $admRes = $conn->query("SELECT `id`, `username`, `firstname`, `lastname` FROM `users` WHERE `username` = 'admin' LIMIT 1");
+    if (in_array('ears_users', $tablesFound, true)) {
+        $admRes = $conn->query("SELECT `id`, `username`, `firstname`, `lastname` FROM `ears_users` WHERE `username` = 'admin' LIMIT 1");
         if ($admRes && ears_is_result($admRes) && $admRes->num_rows > 0) {
             $adminVerified = true;
             $adminUserInfo = $admRes->fetch_assoc();
@@ -124,9 +124,9 @@ if ($connected && $conn) {
     }
 }
 
-$allTablesReady = in_array('users', $tablesFound, true)
-    && in_array('employee', $tablesFound, true)
-    && in_array('attendance', $tablesFound, true);
+$allTablesReady = in_array('ears_users', $tablesFound, true)
+    && in_array('ears_employee', $tablesFound, true)
+    && in_array('ears_attendance', $tablesFound, true);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -224,7 +224,7 @@ $allTablesReady = in_array('users', $tablesFound, true)
 
             <h5 class="mt-4 mb-3">2. Tables &amp; Admin User Verification</h5>
             <div class="row mb-3">
-                <?php foreach (array('users', 'employee', 'attendance') as $t): ?>
+                <?php foreach (array('ears_users', 'ears_employee', 'ears_attendance') as $t): ?>
                     <?php $exists = in_array($t, $tablesFound, true); ?>
                     <div class="col-md-4 mb-2">
                         <div class="border rounded p-3 bg-white">
@@ -271,7 +271,7 @@ $allTablesReady = in_array('users', $tablesFound, true)
                 <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" id="fresh_reset" name="fresh_reset" value="1">
                     <label class="form-check-label" for="fresh_reset">
-                        Drop existing tables and perform a clean fresh re-import (<code>attendance</code>, <code>employee</code>, <code>users</code>)
+                        Drop existing EARS tables and perform a clean fresh re-import (<code>ears_attendance</code>, <code>ears_employee</code>, <code>ears_users</code>)
                     </label>
                 </div>
                 <button type="submit" class="btn btn-primary" <?php echo $connected ? '' : 'disabled'; ?>>

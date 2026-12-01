@@ -27,7 +27,7 @@
 					</thead>
 					<tbody>
 					<?php
-						$user_qry = $conn ? $conn->query("SELECT * FROM `users`") : false;
+						$user_qry = $conn ? $conn->query("SELECT * FROM `ears_users`") : false;
 						if ($user_qry && ears_is_result($user_qry)) {
 							while ($row = $user_qry->fetch_array()) {
 					?>

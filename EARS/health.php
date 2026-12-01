@@ -17,22 +17,22 @@ if ($connected && $conn) {
         }
     }
 
-    if (in_array('users', $tables, true)) {
-        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `users`");
+    if (in_array('ears_users', $tables, true)) {
+        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `ears_users`");
         if ($q && ears_is_result($q)) {
             $r          = $q->fetch_assoc();
             $usersCount = (int) ($r['cnt'] ?? 0);
         }
     }
-    if (in_array('employee', $tables, true)) {
-        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `employee`");
+    if (in_array('ears_employee', $tables, true)) {
+        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `ears_employee`");
         if ($q && ears_is_result($q)) {
             $r             = $q->fetch_assoc();
             $employeeCount = (int) ($r['cnt'] ?? 0);
         }
     }
-    if (in_array('attendance', $tables, true)) {
-        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `attendance`");
+    if (in_array('ears_attendance', $tables, true)) {
+        $q = $conn->query("SELECT COUNT(*) AS cnt FROM `ears_attendance`");
         if ($q && ears_is_result($q)) {
             $r               = $q->fetch_assoc();
             $attendanceCount = (int) ($r['cnt'] ?? 0);

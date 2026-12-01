@@ -41,7 +41,7 @@
 					</thead>
 					<tbody>
 						<?php
-							$employee_qry = $conn ? $conn->query("SELECT * FROM `employee`") : false;
+							$employee_qry = $conn ? $conn->query("SELECT * FROM `ears_employee`") : false;
 							if ($employee_qry && ears_is_result($employee_qry)) {
 								while ($row = $employee_qry->fetch_array()) {
 						?>

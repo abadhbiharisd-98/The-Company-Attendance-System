@@ -6,11 +6,13 @@ PHP 8.2 + Apache + MySQLi web application upgraded for **Render (Docker)** deplo
 
 ## Live Application & Endpoints
 
-- **Live App URL (Render):** `https://<your-render-service-name>.onrender.com/` *(Update with your exact Render URL after Blueprint deploy)*
-- **Employee Attendance Kiosk:** `/index.php`
-- **Admin Login Page:** `/admin/index.php`
-- **1-Click Aiven DB Importer:** `/db_setup.php`
-- **Health Check (JSON):** `/health.php`
+- **Live App URL (Render):** https://the-company-attendance-system.onrender.com/
+- **Admin Login Page (Entry):** https://the-company-attendance-system.onrender.com/admin/index.php
+- **Attendance Kiosk (After Login):** https://the-company-attendance-system.onrender.com/kiosk.php
+- **1-Click Aiven DB Importer:** https://the-company-attendance-system.onrender.com/db_setup.php
+- **Health Check (JSON):** https://the-company-attendance-system.onrender.com/health.php
+
+> **Shared DB Isolation:** EARS uses dedicated prefixed tables (`ears_users`, `ears_employee`, `ears_attendance`) so existing tables (`users`, `employee`, `attendance`, etc.) from other projects in Aiven `defaultdb` are never overwritten.
 
 ---
 

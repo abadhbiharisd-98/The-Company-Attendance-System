@@ -18,13 +18,13 @@ if ($eno === '' || $type < 1 || $type > 4) {
 }
 
 $enoEsc = $conn->real_escape_string($eno);
-$qry = $conn->query("SELECT * FROM `employee` WHERE `employee_no` = '{$enoEsc}' LIMIT 1");
+$qry = $conn->query("SELECT * FROM `ears_employee` WHERE `employee_no` = '{$enoEsc}' LIMIT 1");
 
 if ($qry && ears_is_result($qry) && $qry->num_rows > 0) {
 	$emp = $qry->fetch_assoc();
 	if ($emp) {
 		$empId    = (int) $emp['id'];
-		$save_log = $conn->query("INSERT INTO `attendance` (`log_type`, `employee_id`) VALUES ('{$type}', '{$empId}')");
+		$save_log = $conn->query("INSERT INTO `ears_attendance` (`log_type`, `employee_id`) VALUES ('{$type}', '{$empId}')");
 		$employee = ucwords(trim(($emp['firstname'] ?? '') . ' ' . ($emp['lastname'] ?? '')));
 
 		$log = '';

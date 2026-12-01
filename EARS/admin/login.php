@@ -21,7 +21,7 @@ if ($username === '' || $password === '') {
 
 // Count users and auto-seed default admin if table exists but is empty
 $usersCount = 0;
-$cntQry     = $conn->query("SELECT COUNT(*) AS cnt FROM `users`");
+$cntQry     = $conn->query("SELECT COUNT(*) AS cnt FROM `ears_users`");
 if ($cntQry && ears_is_result($cntQry)) {
 	$cntRow     = $cntQry->fetch_assoc();
 	$usersCount = (int) ($cntRow['cnt'] ?? 0);
@@ -29,11 +29,11 @@ if ($cntQry && ears_is_result($cntQry)) {
 
 if ($usersCount === 0) {
 	$conn->query(
-		"INSERT IGNORE INTO `users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
+		"INSERT IGNORE INTO `ears_users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
 		(1, 'admin', 'admin123', 'Admin', 'Administrator'),
 		(2, 'Sample', 'sample123', 'Sample', 'Sample')"
 	);
-	$cntQry = $conn->query("SELECT COUNT(*) AS cnt FROM `users`");
+	$cntQry = $conn->query("SELECT COUNT(*) AS cnt FROM `ears_users`");
 	if ($cntQry && ears_is_result($cntQry)) {
 		$cntRow     = $cntQry->fetch_assoc();
 		$usersCount = (int) ($cntRow['cnt'] ?? 0);
@@ -41,10 +41,10 @@ if ($usersCount === 0) {
 }
 
 $uEsc = $conn->real_escape_string($username);
-$qry  = $conn->query("SELECT * FROM `users` WHERE LOWER(`username`) = LOWER('{$uEsc}') LIMIT 1");
+$qry  = $conn->query("SELECT * FROM `ears_users` WHERE LOWER(`username`) = LOWER('{$uEsc}') LIMIT 1");
 
 if ($qry === false) {
-	echo json_encode(array('status' => 0, 'msg' => 'Database query error: ' . ($conn->error ?: 'users table unavailable. Please open db_setup.php.')));
+	echo json_encode(array('status' => 0, 'msg' => 'Database query error: ' . ($conn->error ?: 'ears_users table unavailable. Please open db_setup.php.')));
 	$conn->close();
 	exit;
 }

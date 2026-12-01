@@ -8,7 +8,7 @@ if (!$conn) {
 }
 
 $id     = isset($_GET['id']) ? (int) $_GET['id'] : 0;
-$delete = $conn->query("DELETE FROM `users` WHERE `id` = {$id}");
+$delete = $conn->query("DELETE FROM `ears_users` WHERE `id` = {$id}");
 if ($delete) {
 	echo json_encode(array('status' => 1, 'msg' => 'Data successfully deleted.'));
 } else {
