@@ -1,0 +1,40 @@
+# Prevent Apache mod_dir from issuing external trailing-slash redirects with internal :10000 port
+DirectorySlash Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Capture real client scheme behind Render's TLS reverse proxy
+    RewriteCond %{HTTP:X-Forwarded-Proto} =https [OR]
+    RewriteCond %{HTTPS} =on
+    RewriteRule ^ - [E=PROTO:https]
+    RewriteCond %{ENV:PROTO} ^$
+    RewriteRule ^ - [E=PROTO:http]
+
+    # Route root directly to index.php
+    RewriteRule ^$ index.php [L]
+
+    # Route /admin and /admin/ directly to admin/index.php without port-leaking redirects
+    RewriteRule ^admin/?$ admin/index.php [L]
+
+    # For any other existing directory without trailing slash, serve its index.php internally
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_FILENAME}/index.php -f
+    RewriteRule ^(.+?)/?$ $1/index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Block direct HTTP access to backup, SQL, shell, and config files
+<FilesMatch "\.(original|sql|sh|ya?ml|md|log)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
