@@ -381,22 +381,22 @@ class Database
     private function connect()
     {
         $driverPref = strtolower((string) $this->getEnv('DB_DRIVER', 'auto'));
+        $hasRemoteMysqlCreds = ($this->host !== '' && $this->host !== 'localhost' && $this->host !== '127.0.0.1' && $this->password !== '');
 
-        // If external MySQL (e.g. Aiven) is configured or forced, try MySQL first
-        if ($driverPref === 'mysql' || ($driverPref === 'auto' && $this->host !== '')) {
+        // If external MySQL (e.g. Aiven) is configured with credentials or forced, try MySQL first
+        if ($driverPref === 'mysql' || ($driverPref === 'auto' && $hasRemoteMysqlCreds)) {
             $mysqlHost = $this->host !== '' ? $this->host : 'localhost';
             if ($this->connectMysql($mysqlHost)) {
                 $this->driver = 'mysql';
                 $this->autoBootstrapMysql();
                 return;
             }
-            // If DB_SERVER was explicitly set to a remote host, report the exact MySQL error instead of silently hiding it
-            if ($this->host !== '' && $this->host !== 'localhost' && $this->host !== '127.0.0.1') {
+            if ($driverPref === 'mysql' || $hasRemoteMysqlCreds) {
                 return;
             }
         }
 
-        // Built-in Zero-Config SQLite fallback when no remote MySQL server is configured
+        // Built-in Zero-Config SQLite fallback when no remote MySQL credentials are configured
         if ($driverPref === 'sqlite' || $driverPref === 'auto') {
             $this->connectSqlite();
         }
@@ -477,25 +477,36 @@ class Database
             }
         }
 
-        if (in_array('users', $existing, true) && in_array('employee', $existing, true) && in_array('attendance', $existing, true)) {
-            return;
+        $hasAllTables = in_array('users', $existing, true)
+            && in_array('employee', $existing, true)
+            && in_array('attendance', $existing, true);
+
+        if (!$hasAllTables) {
+            $sqlFile = dirname(__DIR__) . '/database/attendance.sql';
+            if (file_exists($sqlFile)) {
+                $raw = file_get_contents($sqlFile);
+                if ($raw !== false) {
+                    $this->conn->query('SET FOREIGN_KEY_CHECKS = 0');
+                    foreach (self::splitSql($raw) as $stmt) {
+                        $this->conn->query($stmt);
+                    }
+                    $this->conn->query('SET FOREIGN_KEY_CHECKS = 1');
+                }
+            }
         }
 
-        $sqlFile = dirname(__DIR__) . '/database/attendance.sql';
-        if (!file_exists($sqlFile)) {
-            return;
+        // Ensure default admin account exists even if users table was pre-created empty
+        $usrRes = $this->conn->query("SELECT COUNT(*) AS cnt FROM `users`");
+        if ($usrRes && $usrRes instanceof mysqli_result) {
+            $usrRow = $usrRes->fetch_assoc();
+            if ((int) ($usrRow['cnt'] ?? 0) === 0) {
+                $this->conn->query(
+                    "INSERT IGNORE INTO `users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
+                    (1, 'admin', 'admin123', 'Admin', 'Administrator'),
+                    (2, 'Sample', 'sample123', 'Sample', 'Sample')"
+                );
+            }
         }
-
-        $raw = file_get_contents($sqlFile);
-        if ($raw === false) {
-            return;
-        }
-
-        $this->conn->query('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (self::splitSql($raw) as $stmt) {
-            $this->conn->query($stmt);
-        }
-        $this->conn->query('SET FOREIGN_KEY_CHECKS = 1');
     }
 
     public static function splitSql($sqlContent)
@@ -572,7 +583,8 @@ class Database
     private function connectSqlite()
     {
         try {
-            $sqlitePath   = dirname(__DIR__) . '/database/attendance.sqlite';
+            $dbDir      = dirname(__DIR__) . '/database';
+            $sqlitePath = is_writable($dbDir) ? ($dbDir . '/attendance.sqlite') : (sys_get_temp_dir() . '/ears_attendance.sqlite');
             $this->conn   = new CompatMysqli($sqlitePath);
             $this->driver = 'sqlite';
             $this->lastError = '';

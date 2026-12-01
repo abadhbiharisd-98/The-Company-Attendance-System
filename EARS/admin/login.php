@@ -5,7 +5,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once 'db_connect.php';
 
 if (!$conn) {
-	echo json_encode(array('status' => 0, 'msg' => 'Database connection failed. Please run db_setup.php or check environment variables.'));
+	$err = isset($db) ? $db->getLastError() : 'Unknown error';
+	echo json_encode(array('status' => 0, 'msg' => 'Database connection failed: ' . $err));
 	exit;
 }
 
@@ -13,33 +14,34 @@ $username = isset($_POST['username']) ? trim((string) $_POST['username']) : '';
 $password = isset($_POST['password']) ? (string) $_POST['password'] : '';
 
 if ($username === '' || $password === '') {
-	echo 0;
+	echo json_encode(array('status' => 0, 'msg' => 'Please enter both username and password.'));
 	$conn->close();
 	exit;
 }
 
-$stmt = $conn->prepare("SELECT * FROM `users` WHERE `username` = ? AND `password` = ? LIMIT 1");
-if ($stmt) {
-	$stmt->bind_param('ss', $username, $password);
-	$stmt->execute();
-	$qry = $stmt->get_result();
+$uEsc = $conn->real_escape_string($username);
+$pEsc = $conn->real_escape_string($password);
+$qry  = $conn->query("SELECT * FROM `users` WHERE `username` = '{$uEsc}' AND `password` = '{$pEsc}' LIMIT 1");
 
-	if ($qry && ears_is_result($qry) && $qry->num_rows > 0) {
-		$login = $qry->fetch_assoc();
-		if ($login) {
-			foreach ($login as $k => $v) {
-				if (!is_numeric($k) && $k !== 'password') {
-					$_SESSION['login_' . $k] = $v;
-				}
-			}
-			echo 1;
-			$stmt->close();
-			$conn->close();
-			exit;
-		}
-	}
-	$stmt->close();
+if ($qry === false) {
+	echo json_encode(array('status' => 0, 'msg' => 'Database query error: ' . ($conn->error ?: 'users table unavailable. Please open db_setup.php.')));
+	$conn->close();
+	exit;
 }
 
-echo 0;
+if (ears_is_result($qry) && $qry->num_rows > 0) {
+	$login = $qry->fetch_assoc();
+	if ($login) {
+		foreach ($login as $k => $v) {
+			if (!is_numeric($k) && $k !== 'password') {
+				$_SESSION['login_' . $k] = $v;
+			}
+		}
+		echo 1;
+		$conn->close();
+		exit;
+	}
+}
+
+echo json_encode(array('status' => 0, 'msg' => 'Invalid username or password.'));
 $conn->close();
