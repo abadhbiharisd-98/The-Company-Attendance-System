@@ -3,3 +3,6 @@ Thumbs.db
 *.log
 .env
 .env.*
+EARS/database/*.sqlite
+EARS/database/*.sqlite3
+EARS/database/*.db

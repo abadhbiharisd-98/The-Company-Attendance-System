@@ -42,7 +42,7 @@
 					<tbody>
 						<?php
 							$employee_qry = $conn ? $conn->query("SELECT * FROM `employee`") : false;
-							if ($employee_qry && $employee_qry instanceof mysqli_result) {
+							if ($employee_qry && ears_is_result($employee_qry)) {
 								while ($row = $employee_qry->fetch_array()) {
 						?>
 						<tr>

@@ -19,7 +19,7 @@ if ($eno === '' || $type < 1 || $type > 4) {
 $enoEsc = $conn->real_escape_string($eno);
 $qry = $conn->query("SELECT * FROM `employee` WHERE `employee_no` = '{$enoEsc}' LIMIT 1");
 
-if ($qry && $qry instanceof mysqli_result && $qry->num_rows > 0) {
+if ($qry && ears_is_result($qry) && $qry->num_rows > 0) {
 	$emp = $qry->fetch_assoc();
 	if ($emp) {
 		$empId    = (int) $emp['id'];

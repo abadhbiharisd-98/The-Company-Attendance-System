@@ -12,7 +12,7 @@ $user_name = 'Administrator';
 if ($conn) {
 	$loginId = (int) $_SESSION['login_id'];
 	$user_qry = $conn->query("SELECT * FROM `users` WHERE `id` = {$loginId} LIMIT 1");
-	if ($user_qry && $user_qry instanceof mysqli_result && $user_qry->num_rows > 0) {
+	if ($user_qry && ears_is_result($user_qry) && $user_qry->num_rows > 0) {
 		$user = $user_qry->fetch_assoc();
 		if ($user) {
 			$user_name = trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? ''));

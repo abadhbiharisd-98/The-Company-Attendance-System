@@ -24,7 +24,7 @@ if ($stmt) {
 	$stmt->execute();
 	$qry = $stmt->get_result();
 
-	if ($qry && $qry instanceof mysqli_result && $qry->num_rows > 0) {
+	if ($qry && ears_is_result($qry) && $qry->num_rows > 0) {
 		$login = $qry->fetch_assoc();
 		if ($login) {
 			foreach ($login as $k => $v) {

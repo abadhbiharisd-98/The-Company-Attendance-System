@@ -27,7 +27,7 @@
 					<tbody>
 					<?php
 						$attendance_qry = $conn ? $conn->query("SELECT a.*, concat(e.firstname,' ',e.middlename,' ',e.lastname) as name, e.employee_no FROM `attendance` a INNER JOIN `employee` e ON a.employee_id = e.id") : false;
-						if ($attendance_qry && $attendance_qry instanceof mysqli_result) {
+						if ($attendance_qry && ears_is_result($attendance_qry)) {
 							while ($row = $attendance_qry->fetch_array()) {
 								$log = 'UNKNOWN';
 								if ($row['log_type'] == 1) {

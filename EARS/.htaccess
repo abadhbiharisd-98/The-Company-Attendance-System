@@ -28,8 +28,8 @@ DirectorySlash Off
     Header always set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 
-# Block direct HTTP access to backup, SQL, shell, and config files
-<FilesMatch "\.(original|sql|sh|ya?ml|md|log)$">
+# Block direct HTTP access to backup, SQL, SQLite, shell, and config files
+<FilesMatch "\.(original|sql|sqlite|sqlite3|db|sh|ya?ml|md|log)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

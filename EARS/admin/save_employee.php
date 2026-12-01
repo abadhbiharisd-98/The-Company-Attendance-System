@@ -18,7 +18,7 @@ if ($id <= 0) {
 	do {
 		$e_num = date('Y') . '-' . mt_rand(1, 9999);
 		$chkQry = $conn->query("SELECT `id` FROM `employee` WHERE `employee_no` = '{$e_num}' LIMIT 1");
-		$exists = ($chkQry && $chkQry instanceof mysqli_result) ? $chkQry->num_rows : 0;
+		$exists = ($chkQry && ears_is_result($chkQry)) ? $chkQry->num_rows : 0;
 	} while ($exists > 0);
 
 	$save = $conn->query("INSERT INTO `employee` (`employee_no`, `firstname`, `middlename`, `lastname`, `department`, `position`) VALUES ('{$e_num}', '{$firstname}', '{$middlename}', '{$lastname}', '{$department}', '{$position}')");

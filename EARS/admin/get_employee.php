@@ -5,7 +5,7 @@ $data = array();
 if ($conn) {
 	$id  = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 	$get = $conn->query("SELECT * FROM `employee` WHERE `id` = {$id} LIMIT 1");
-	if ($get && $get instanceof mysqli_result && $get->num_rows > 0) {
+	if ($get && ears_is_result($get) && $get->num_rows > 0) {
 		$data = $get->fetch_assoc() ?: array();
 	}
 	$conn->close();

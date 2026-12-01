@@ -28,7 +28,7 @@
 					<tbody>
 					<?php
 						$user_qry = $conn ? $conn->query("SELECT * FROM `users`") : false;
-						if ($user_qry && $user_qry instanceof mysqli_result) {
+						if ($user_qry && ears_is_result($user_qry)) {
 							while ($row = $user_qry->fetch_array()) {
 					?>
 						<tr>

@@ -27,6 +27,17 @@ From `EARS/database/attendance.sql`:
 
 ---
 
+## Database Modes (Zero-Config + Aiven Cloud MySQL)
+
+1. **Aiven Cloud MySQL (Recommended for Production):**
+   - Set `DB_SERVER`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, and `DB_SSL=true` in Render Environment Variables.
+   - `EARS/database/attendance.sql` is upgraded for Aiven MySQL 8 (`sql_require_primary_key=ON` compatible with inline `PRIMARY KEY` and `AUTO_INCREMENT`).
+   - On first connection to an empty database, `EARS/admin/db_connect.php` **automatically imports `database/attendance.sql`**, or you can manage/reset it via `/db_setup.php`.
+2. **Built-in SQLite Fallback (Zero-Config Out-of-the-Box):**
+   - If `DB_SERVER` is not configured yet, the app automatically initializes a local SQLite database (`EARS/database/attendance.sqlite`) with all tables, sample employees, sample attendance logs, and the `admin` / `admin123` account so login, attendance punch-in/out, employees, and users work immediately.
+
+---
+
 ## Aiven Cloud MySQL Environment Variables
 
 Set these environment variables in your **Render Web Service -> Environment** (auto-declared in `render.yaml`):

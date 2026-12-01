@@ -15,7 +15,7 @@ $lastname  = $conn->real_escape_string(trim((string) ($_POST['lastname'] ?? ''))
 
 if ($id <= 0) {
 	$chkQry = $conn->query("SELECT `id` FROM `users` WHERE `username` = '{$username}' LIMIT 1");
-	$chk = ($chkQry && $chkQry instanceof mysqli_result) ? $chkQry->num_rows : 0;
+	$chk = ($chkQry && ears_is_result($chkQry)) ? $chkQry->num_rows : 0;
 	if ($chk > 0) {
 		$data['status'] = 2;
 		$data['msg']    = 'Username already exist';
@@ -31,7 +31,7 @@ if ($id <= 0) {
 	}
 } else {
 	$chkQry = $conn->query("SELECT `id` FROM `users` WHERE `username` = '{$username}' AND `id` != {$id} LIMIT 1");
-	$chk = ($chkQry && $chkQry instanceof mysqli_result) ? $chkQry->num_rows : 0;
+	$chk = ($chkQry && ears_is_result($chkQry)) ? $chkQry->num_rows : 0;
 	if ($chk > 0) {
 		$data['status'] = 2;
 		$data['msg']    = 'Username already exist';

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/admin/db_connect.php';
 
 $cfg       = $db->getConfigSummary();
+$driver    = $db->getDriver();
 $connected = $db->isConnected();
 $sqlPath   = __DIR__ . '/database/attendance.sql';
 
@@ -9,96 +10,21 @@ $importLogs   = array();
 $importErrors = array();
 $importDone   = false;
 
-/**
- * Split a raw SQL dump into executable statements while respecting string literals and comments.
- */
-function parseSqlStatements($sqlContent)
-{
-    $statements = array();
-    $buffer     = '';
-    $len        = strlen($sqlContent);
-    $inSingle   = false;
-    $inDouble   = false;
-    $inLineCmt  = false;
-    $inBlockCmt = false;
-
-    for ($i = 0; $i < $len; $i++) {
-        $ch   = $sqlContent[$i];
-        $next = ($i + 1 < $len) ? $sqlContent[$i + 1] : '';
-
-        if ($inLineCmt) {
-            if ($ch === "\n") {
-                $inLineCmt = false;
-            }
-            continue;
-        }
-
-        if ($inBlockCmt) {
-            if ($ch === '*' && $next === '/') {
-                $inBlockCmt = false;
-                $i++;
-            }
-            continue;
-        }
-
-        if (!$inSingle && !$inDouble) {
-            // Skip -- line comments and # line comments
-            if (($ch === '-' && $next === '-' && ($i + 2 >= $len || ctype_space($sqlContent[$i + 2]))) || $ch === '#') {
-                $inLineCmt = true;
-                continue;
-            }
-            // Skip /* ... */ block comments (including conditional /*! ... */ for clean Aiven compatibility)
-            if ($ch === '/' && $next === '*') {
-                $inBlockCmt = true;
-                $i++;
-                continue;
-            }
-        }
-
-        // Track string quotes and escapes
-        if ($ch === '\\' && ($inSingle || $inDouble)) {
-            $buffer .= $ch;
-            if ($i + 1 < $len) {
-                $buffer .= $sqlContent[$i + 1];
-                $i++;
-            }
-            continue;
-        }
-
-        if ($ch === "'" && !$inDouble) {
-            $inSingle = !$inSingle;
-        } elseif ($ch === '"' && !$inSingle) {
-            $inDouble = !$inDouble;
-        }
-
-        if ($ch === ';' && !$inSingle && !$inDouble) {
-            $stmt = trim($buffer);
-            if ($stmt !== '') {
-                $statements[] = $stmt;
-            }
-            $buffer = '';
-            continue;
-        }
-
-        $buffer .= $ch;
-    }
-
-    $tail = trim($buffer);
-    if ($tail !== '') {
-        $statements[] = $tail;
-    }
-
-    return $statements;
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'import') {
     if (!$connected || !$conn) {
-        $importErrors[] = 'Cannot import: No active connection to MySQL server.';
+        $importErrors[] = 'Cannot import: No active database connection.';
+    } elseif ($driver === 'sqlite' && $conn instanceof CompatMysqli) {
+        $freshReset = !empty($_POST['fresh_reset']);
+        $conn->seedIfEmpty($freshReset);
+        $importLogs[] = $freshReset
+            ? 'Dropped and re-seeded built-in SQLite tables (attendance, employee, users).'
+            : 'Verified and seeded built-in SQLite tables (attendance, employee, users).';
+        $importDone = true;
     } elseif (!file_exists($sqlPath)) {
         $importErrors[] = 'SQL dump file not found at database/attendance.sql.';
     } else {
-        $rawSql = file_get_contents($sqlPath);
-        $statements = parseSqlStatements($rawSql);
+        $rawSql     = file_get_contents($sqlPath);
+        $statements = Database::splitSql($rawSql);
         $freshReset = !empty($_POST['fresh_reset']);
 
         $conn->query("SET FOREIGN_KEY_CHECKS = 0");
@@ -118,12 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         foreach ($statements as $stmt) {
             $upper = strtoupper(ltrim($stmt));
 
-            // Skip transaction wrappers if running statement-by-statement or handle idempotently
             if ($upper === 'START TRANSACTION' || $upper === 'COMMIT') {
                 continue;
             }
 
-            // Make CREATE TABLE & INSERT safe when re-running without fresh reset
             if (!$freshReset) {
                 if (preg_match('/^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/i', $stmt)) {
                     $stmt = preg_replace('/^CREATE\s+TABLE\s+/i', 'CREATE TABLE IF NOT EXISTS ', $stmt, 1);
@@ -136,7 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($ok) {
                 $executed++;
             } else {
-                // Ignore benign "Multiple primary key defined" on re-runs without reset
                 if (!$freshReset && $conn->errno === 1068) {
                     $importLogs[] = 'Skipped duplicate PRIMARY KEY definition (already exists).';
                     continue;
@@ -147,13 +70,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         $conn->query("SET FOREIGN_KEY_CHECKS = 1");
         $importLogs[] = "Executed {$executed} SQL statement(s) and restored FOREIGN_KEY_CHECKS = 1.";
-        $importDone = empty($importErrors);
+        $importDone   = empty($importErrors);
     }
 }
 
-// Inspect live DB health & verification metrics
-$sslCipher     = 'Not Active';
-$mysqlVersion  = 'N/A';
+$sslCipher     = ($driver === 'sqlite') ? 'N/A (Local Built-in SQLite)' : 'Not Active';
+$dbVersion     = 'N/A';
 $tablesFound   = array();
 $tableCounts   = array();
 $adminVerified = false;
@@ -161,21 +83,23 @@ $adminUserInfo = null;
 
 if ($connected && $conn) {
     $verRes = $conn->query("SELECT VERSION() AS ver");
-    if ($verRes && $verRes instanceof mysqli_result) {
-        $verRow = $verRes->fetch_assoc();
-        $mysqlVersion = $verRow['ver'] ?? 'Unknown';
+    if ($verRes && ears_is_result($verRes)) {
+        $verRow    = $verRes->fetch_assoc();
+        $dbVersion = $verRow['ver'] ?? 'Unknown';
     }
 
-    $sslRes = $conn->query("SHOW STATUS LIKE 'Ssl_cipher'");
-    if ($sslRes && $sslRes instanceof mysqli_result) {
-        $sslRow = $sslRes->fetch_assoc();
-        if (!empty($sslRow['Value'])) {
-            $sslCipher = $sslRow['Value'];
+    if ($driver === 'mysql') {
+        $sslRes = $conn->query("SHOW STATUS LIKE 'Ssl_cipher'");
+        if ($sslRes && ears_is_result($sslRes)) {
+            $sslRow = $sslRes->fetch_assoc();
+            if (!empty($sslRow['Value'])) {
+                $sslCipher = $sslRow['Value'];
+            }
         }
     }
 
     $tblRes = $conn->query("SHOW TABLES");
-    if ($tblRes && $tblRes instanceof mysqli_result) {
+    if ($tblRes && ears_is_result($tblRes)) {
         while ($row = $tblRes->fetch_row()) {
             $tablesFound[] = $row[0];
         }
@@ -184,8 +108,8 @@ if ($connected && $conn) {
     foreach (array('users', 'employee', 'attendance') as $expectedTable) {
         if (in_array($expectedTable, $tablesFound, true)) {
             $cntRes = $conn->query("SELECT COUNT(*) AS cnt FROM `{$expectedTable}`");
-            if ($cntRes && $cntRes instanceof mysqli_result) {
-                $cntRow = $cntRes->fetch_assoc();
+            if ($cntRes && ears_is_result($cntRes)) {
+                $cntRow                     = $cntRes->fetch_assoc();
                 $tableCounts[$expectedTable] = (int) ($cntRow['cnt'] ?? 0);
             }
         }
@@ -193,7 +117,7 @@ if ($connected && $conn) {
 
     if (in_array('users', $tablesFound, true)) {
         $admRes = $conn->query("SELECT `id`, `username`, `firstname`, `lastname` FROM `users` WHERE `username` = 'admin' LIMIT 1");
-        if ($admRes && $admRes instanceof mysqli_result && $admRes->num_rows > 0) {
+        if ($admRes && ears_is_result($admRes) && $admRes->num_rows > 0) {
             $adminVerified = true;
             $adminUserInfo = $admRes->fetch_assoc();
         }
@@ -209,7 +133,7 @@ $allTablesReady = in_array('users', $tablesFound, true)
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Aiven DB Setup &amp; Health Check | Employee Attendance System</title>
+    <title>Database Setup &amp; Health Check | Employee Attendance System</title>
     <link rel="stylesheet" type="text/css" href="assets/css/bootstrap.min.css" />
     <style>
         body { background: #f4f7fb; padding: 30px 15px; }
@@ -222,18 +146,24 @@ $allTablesReady = in_array('users', $tablesFound, true)
     <div class="card setup-card">
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
             <div>
-                <h4 class="mb-0">1-Click Aiven Cloud MySQL Importer</h4>
+                <h4 class="mb-0">Database Setup &amp; Aiven Cloud MySQL Importer</h4>
                 <small class="text-light">Employee Attendance Record System (PHP <?php echo htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8'); ?>)</small>
             </div>
             <span class="badge <?php echo $connected ? 'badge-success' : 'badge-danger'; ?> badge-lg">
-                <?php echo $connected ? 'DB CONNECTED' : 'DB DISCONNECTED'; ?>
+                <?php echo $connected ? ($driver === 'sqlite' ? 'SQLITE READY' : 'AIVEN MYSQL CONNECTED') : 'DB DISCONNECTED'; ?>
             </span>
         </div>
 
         <div class="card-body">
+            <?php if ($driver === 'sqlite'): ?>
+                <div class="alert alert-info">
+                    <strong>Zero-Config Built-in Database Active:</strong> Because no external <code>DB_SERVER</code> environment variable is set, the app is running seamlessly on its built-in SQLite database (<code>database/attendance.sqlite</code>). To switch to <strong>Aiven Cloud MySQL</strong> anytime, just add <code>DB_SERVER</code>, <code>DB_PORT</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, and <code>DB_NAME</code> in Render Environment Variables.
+                </div>
+            <?php endif; ?>
+
             <?php if ($importDone): ?>
                 <div class="alert alert-success">
-                    <strong>Import Successful!</strong> Database schema and seed data from <code>database/attendance.sql</code> have been imported cleanly.
+                    <strong>Import Successful!</strong> Database schema and seed data have been initialized cleanly.
                 </div>
             <?php endif; ?>
 
@@ -252,22 +182,26 @@ $allTablesReady = in_array('users', $tablesFound, true)
             <table class="table table-bordered table-sm">
                 <tbody>
                     <tr>
-                        <th style="width: 30%;">DB Server (`DB_SERVER`)</th>
+                        <th style="width: 30%;">Active DB Engine</th>
+                        <td class="mono"><?php echo $driver === 'sqlite' ? 'Built-in SQLite (Fallback)' : 'MySQL / Aiven Cloud MySQL'; ?></td>
+                    </tr>
+                    <tr>
+                        <th>DB Server (<code>DB_SERVER</code>)</th>
                         <td class="mono"><?php echo htmlspecialchars($cfg['host'], ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <tr>
-                        <th>DB Port (`DB_PORT`)</th>
-                        <td class="mono"><?php echo (int) $cfg['port']; ?></td>
+                        <th>DB Port (<code>DB_PORT</code>)</th>
+                        <td class="mono"><?php echo $driver === 'sqlite' ? 'N/A (File DB)' : (int) $cfg['port']; ?></td>
                     </tr>
                     <tr>
-                        <th>Database Name (`DB_NAME`)</th>
+                        <th>Database Name (<code>DB_NAME</code>)</th>
                         <td class="mono"><?php echo htmlspecialchars($cfg['database'], ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <tr>
-                        <th>SSL Requested (`DB_SSL`)</th>
+                        <th>SSL Encryption (<code>DB_SSL</code>)</th>
                         <td>
                             <span class="badge <?php echo $cfg['ssl'] ? 'badge-info' : 'badge-secondary'; ?>">
-                                <?php echo $cfg['ssl'] ? 'ENABLED (MYSQLI_CLIENT_SSL)' : 'DISABLED'; ?>
+                                <?php echo $cfg['ssl'] ? 'ENABLED (MYSQLI_CLIENT_SSL)' : ($driver === 'sqlite' ? 'LOCAL FILE DB' : 'DISABLED'); ?>
                             </span>
                         </td>
                     </tr>
@@ -276,8 +210,8 @@ $allTablesReady = in_array('users', $tablesFound, true)
                         <td class="mono"><?php echo htmlspecialchars($sslCipher, ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <tr>
-                        <th>MySQL Server Version</th>
-                        <td class="mono"><?php echo htmlspecialchars($mysqlVersion, ENT_QUOTES, 'UTF-8'); ?></td>
+                        <th>Database Version</th>
+                        <td class="mono"><?php echo htmlspecialchars($dbVersion, ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <?php if (!$connected): ?>
                     <tr>
@@ -331,7 +265,7 @@ $allTablesReady = in_array('users', $tablesFound, true)
                 </div>
             <?php endif; ?>
 
-            <h5 class="mt-4 mb-3">3. 1-Click SQL Dump Importer</h5>
+            <h5 class="mt-4 mb-3">3. 1-Click Database Importer / Reset</h5>
             <form method="POST" action="db_setup.php" class="border rounded p-3 bg-light">
                 <input type="hidden" name="action" value="import" />
                 <div class="form-check mb-3">
