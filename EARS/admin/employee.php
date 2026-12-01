@@ -11,64 +11,63 @@
 		<?php include('nav_bar.php'); ?>
 
 		<div class="container-fluid admin">
-			<div class="alert alert-primary">Employee List</div>
-			<div class="modal fade" id="edit_student" tabindex="-1" role="dialog" aria-labelledby="myModallabel">
-				<div class="modal-dialog" role="document">
-					<div class="modal-content panel-warning">
-						<div class="modal-header panel-heading">
-							<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-							<h4 class="modal-title" id="myModallabel">Edit Employee</h4>
-						</div>
-						<div id="edit_query"></div>
+			<div class="page-hero-card">
+				<div class="page-hero-grid">
+					<div class="page-hero-text">
+						<span class="badge badge-primary mb-2">Staff Directory</span>
+						<h4>Employee Management</h4>
+						<p>Add new employees, auto-generate unique employee numbers, and keep department &amp; position records updated.</p>
 					</div>
+					<img src="../assets/img/employee_banner.jpg" alt="Employee Directory" class="page-hero-img" />
 				</div>
 			</div>
-			<div class="well col-lg-12">
-				<button class="btn btn-success" type="button" id="new_emp_btn"><span class="fa fa-plus"></span> Add new </button>
-				<br />
-				<br />
-				<table id="table" class="table table-bordered table-striped">
-					<thead>
-						<tr>
-							<th>Employee No</th>
-							<th>Firstname</th>
-							<th>Middlename</th>
-							<th>Lastname</th>
-							<th>Department</th>
-							<th>Position</th>
-							<th>Action</th>
-						</tr>
-					</thead>
-					<tbody>
-						<?php
-							$employee_qry = $conn ? $conn->query("SELECT * FROM `ears_employee`") : false;
-							if ($employee_qry && ears_is_result($employee_qry)) {
-								while ($row = $employee_qry->fetch_array()) {
-						?>
-						<tr>
-							<td><?php echo htmlspecialchars($row['employee_no'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?php echo htmlspecialchars($row['firstname'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?php echo htmlspecialchars($row['middlename'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?php echo htmlspecialchars($row['lastname'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?php echo htmlspecialchars($row['department'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td><?php echo htmlspecialchars($row['position'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-							<td>
-								<center>
-									<button class="btn btn-sm btn-outline-primary edit_employee" data-id="<?php echo (int) ($row['id'] ?? 0); ?>" type="button"><i class="fa fa-edit"></i></button>
-									<button class="btn btn-sm btn-outline-danger remove_employee" data-id="<?php echo (int) ($row['id'] ?? 0); ?>" type="button"><i class="fa fa-trash"></i></button>
-								</center>
-							</td>
-						</tr>
-						<?php
+
+			<div class="ears-panel">
+				<div class="d-flex justify-content-between align-items-center mb-3">
+					<h5 class="mb-0 font-weight-bold">Registered Employees</h5>
+					<button class="btn btn-success btn-sm" type="button" id="new_emp_btn"><span class="fa fa-plus mr-1"></span> Add New Employee</button>
+				</div>
+				<div class="table-responsive">
+					<table id="table" class="table table-bordered table-striped">
+						<thead>
+							<tr>
+								<th>Employee No</th>
+								<th>Firstname</th>
+								<th>Middlename</th>
+								<th>Lastname</th>
+								<th>Department</th>
+								<th>Position</th>
+								<th>Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php
+								$employee_qry = $conn ? $conn->query("SELECT * FROM `ears_employee`") : false;
+								if ($employee_qry && ears_is_result($employee_qry)) {
+									while ($row = $employee_qry->fetch_array()) {
+							?>
+							<tr>
+								<td><span class="badge badge-light border"><?php echo htmlspecialchars($row['employee_no'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span></td>
+								<td><?php echo htmlspecialchars($row['firstname'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td><?php echo htmlspecialchars($row['middlename'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td><?php echo htmlspecialchars($row['lastname'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td><?php echo htmlspecialchars($row['department'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td><?php echo htmlspecialchars($row['position'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td>
+									<center>
+										<button class="btn btn-sm btn-outline-primary edit_employee" data-id="<?php echo (int) ($row['id'] ?? 0); ?>" type="button"><i class="fa fa-edit"></i></button>
+										<button class="btn btn-sm btn-outline-danger remove_employee" data-id="<?php echo (int) ($row['id'] ?? 0); ?>" type="button"><i class="fa fa-trash"></i></button>
+									</center>
+								</td>
+							</tr>
+							<?php
+									}
 								}
-							}
-						?>
-					</tbody>
-				</table>
+							?>
+						</tbody>
+					</table>
+				</div>
 			</div>
-			<br />
-			<br />
-			<br />
 		</div>
 
 		<div class="modal fade" id="new_employee" tabindex="-1" role="dialog">
@@ -113,10 +112,7 @@
 	<script type="text/javascript">
 		$(document).ready(function(){
 			$('#table').DataTable();
-		});
-	</script>
-	<script type="text/javascript">
-		$(document).ready(function(){
+
 			$('#employee_frm').submit(function(e){
 				e.preventDefault();
 				$('#employee_frm [name="save"]').attr('disabled', true).html('Saving');

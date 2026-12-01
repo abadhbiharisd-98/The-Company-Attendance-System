@@ -20,28 +20,39 @@ if (!isset($_SESSION['login_id'])) {
 			<div class="attendance_log_field">
 
 				<div id="company-logo-field" class="mb-4">
+					<img src="assets/img/brand_logo.jpg" alt="Company Logo" />
 					<h4>Employee Attendance Record System</h4>
 				</div>
-				<div class="col-md-4 offset-md-4">
-					<div class="card">
+				<div class="col-md-5 offset-md-3" style="margin: 0 auto;">
+					<div class="card kiosk-card">
+						<img src="assets/img/kiosk_banner.jpg" alt="Employee Check-In Kiosk" class="banner-img-top" />
 						<div class="card-body">
-							<div class="text-center">
-								<h4><?php echo date('F d, Y'); ?> <span id="now"></span></h4>
+							<div class="text-center mb-3">
+								<span class="badge badge-info mb-1">LIVE TIME CLOCK</span>
+								<h4 class="font-weight-bold text-dark"><?php echo date('F d, Y'); ?> <span id="now" class="text-primary"></span></h4>
 							</div>
 							<div class="col-md-12">
-								<div class="text-center mb-4" id="log_display"></div>
+								<div class="text-center mb-3" id="log_display"></div>
 									<form action="" id="att-log-frm">
 										<div class="form-group">
-											<label for="eno" class="control-label">Enter your Employee Number</label>
-											<input type="text" id="eno" name="eno" class="form-control col-sm-12" placeholder="e.g. 2020-3438">
+											<label for="eno" class="control-label font-weight-bold">Enter your Employee Number</label>
+											<input type="text" id="eno" name="eno" class="form-control form-control-lg" placeholder="e.g. 2020-3438">
 										</div>
-										<center>
-											<button type="button" class="btn btn-sm btn-primary log_now col-sm-2" data-id="1">IN AM</button>
-											<button type="button" class="btn btn-sm btn-primary log_now col-sm-2" data-id="2">OUT AM</button>
-											<button type="button" class="btn btn-sm btn-primary log_now col-sm-2" data-id="3">IN PM</button>
-											<button type="button" class="btn btn-sm btn-primary log_now col-sm-2" data-id="4">OUT PM</button>
-										</center>
-										<div class="loading" style="display: none"><center>Please wait...</center></div>
+										<div class="row text-center mt-3">
+											<div class="col-6 col-sm-3 mb-2">
+												<button type="button" class="btn btn-primary btn-block log_now" data-id="1">IN AM</button>
+											</div>
+											<div class="col-6 col-sm-3 mb-2">
+												<button type="button" class="btn btn-warning btn-block text-white log_now" data-id="2">OUT AM</button>
+											</div>
+											<div class="col-6 col-sm-3 mb-2">
+												<button type="button" class="btn btn-info btn-block log_now" data-id="3">IN PM</button>
+											</div>
+											<div class="col-6 col-sm-3 mb-2">
+												<button type="button" class="btn btn-success btn-block log_now" data-id="4">OUT PM</button>
+											</div>
+										</div>
+										<div class="loading mt-2" style="display: none"><center>Please wait...</center></div>
 									</form>
 							</div>
 						</div>
@@ -95,7 +106,7 @@ if (!isset($_SESSION['login_id'])) {
 
 									if (resp.status == 1) {
 										$('[name="eno"]').val('');
-										$('#log_display').html(resp.msg);
+										$('#log_display').html('<div class="alert alert-success py-2">' + resp.msg + '</div>');
 										$('.log_now').show();
 										$('.loading').hide();
 										setTimeout(function(){

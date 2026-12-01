@@ -1,66 +1,286 @@
-body{
-	height:100%;
+html, body {
+	height: 100%;
+	background-color: #f1f5f9;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	color: #1e293b;
 }
+
 div#main {
-    position: fixed;
-    width: 100%;
-    height: 100%;
+	position: fixed;
+	width: 100%;
+	height: 100%;
+	overflow-y: auto;
+	background: linear-gradient(135deg, #0f172a 0%, #0e7490 55%, #0284c7 100%) !important;
 }
-#main .container{
-	margin:200px;
+
+#main .container {
+	margin: 48px auto;
 }
+
+/* Top Navbar */
+.navbar.navbar-header {
+	background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%) !important;
+	box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+	padding: 0.65rem 1.25rem;
+	position: sticky;
+	top: 0;
+	z-index: 1020;
+}
+
+.navbar-brand-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.navbar-brand-logo {
+	width: 34px;
+	height: 34px;
+	border-radius: 8px;
+	object-fit: cover;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* Sidebar */
 div#sidebar {
-    width: 250px;
-    height: 95.3%;
-    position: absolute;
+	width: 240px;
+	min-height: calc(100vh - 56px);
+	position: fixed;
+	top: 56px;
+	left: 0;
+	bottom: 0;
+	background: #0f172a !important;
+	border-right: 1px solid rgba(255, 255, 255, 0.08);
+	z-index: 1000;
+	overflow-y: auto;
 }
-#sidebar-field{
-	border-top:1px solid gray;
+
+.sidebar-profile {
+	padding: 16px 14px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	color: #e2e8f0;
 }
+
+.sidebar-profile img {
+	width: 40px;
+	height: 40px;
+	border-radius: 10px;
+	object-fit: cover;
+}
+
+#sidebar-field {
+	border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
 #sidebar .sidebar-item {
-    position: relative;
-    height: 50px;
-    padding: 10px;
-    display: inline-flex;
-    font-size: 15px;
-    align-items: center;
-    border-bottom: 1px solid gray;
-    width: 100%;
-    color: #cacaca;
-    font-weight: 700
+	position: relative;
+	height: 50px;
+	padding: 10px 16px;
+	display: inline-flex;
+	font-size: 14.5px;
+	align-items: center;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+	width: 100%;
+	color: #cbd5e1;
+	font-weight: 600;
+	transition: all 0.2s ease;
 }
-#sidebar .sidebar-item:hover, #sidebar .sidebar-item.active{
-	color:white;
-	text-decoration: unset;
-	background: #ffffff59
+
+#sidebar .sidebar-item:hover,
+#sidebar .sidebar-item.active {
+	color: #ffffff;
+	text-decoration: none;
+	background: linear-gradient(90deg, rgba(14, 165, 233, 0.35) 0%, rgba(14, 165, 233, 0.08) 100%);
+	border-left: 4px solid #38bdf8;
 }
 
 #sidebar .sidebar-item .sidebar-icon {
-	width:11%;
-	padding: auto;
+	width: 28px;
+	text-align: center;
+	margin-right: 10px;
+	color: #38bdf8;
 }
-.container-fluid.admin{
-	padding: 20px;
-	width: 80%;
+
+/* Main Admin Content Area */
+.container-fluid.admin {
+	padding: 24px 28px;
+	width: calc(100% - 240px);
 	max-width: inherit;
-	margin-left: 250px
+	margin-left: 240px;
 }
-.container-fluid.admin2{
-	padding: 20px;
+
+.container-fluid.admin2 {
+	padding: 24px 15px;
 	max-width: inherit;
-	height: 100%
+	min-height: 100%;
 }
-.attendance_log_field{
-	top:20%;
+
+/* Page Hero Banner */
+.page-hero-card {
+	background: #ffffff;
+	border-radius: 14px;
+	overflow: hidden;
+	box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+	margin-bottom: 22px;
+	border: 1px solid #e2e8f0;
+}
+
+.page-hero-grid {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20px;
+	padding: 18px 24px;
+}
+
+.page-hero-text h4 {
+	margin: 0 0 6px 0;
+	font-weight: 700;
+	color: #0f172a;
+}
+
+.page-hero-text p {
+	margin: 0;
+	color: #64748b;
+	font-size: 0.95rem;
+}
+
+.page-hero-img {
+	width: 240px;
+	height: 120px;
+	object-fit: cover;
+	border-radius: 10px;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+	flex-shrink: 0;
+}
+
+/* Content Card & Tables */
+.ears-panel {
+	background: #ffffff;
+	border-radius: 14px;
+	padding: 20px 22px;
+	box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+	border: 1px solid #e2e8f0;
+}
+
+.kpi-card {
+	background: #ffffff;
+	border-radius: 12px;
+	padding: 18px 20px;
+	border: 1px solid #e2e8f0;
+	box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 100%;
+}
+
+.kpi-icon {
+	width: 48px;
+	height: 48px;
+	border-radius: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 20px;
+}
+
+.action-card {
+	background: #ffffff;
+	border-radius: 12px;
+	overflow: hidden;
+	border: 1px solid #e2e8f0;
+	box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+.action-card:hover {
+	transform: translateY(-3px);
+	box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+.action-card img {
+	width: 100%;
+	height: 135px;
+	object-fit: cover;
+}
+
+.action-card-body {
+	padding: 16px;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+/* Login & Kiosk Cards */
+.login-field, .kiosk-card {
+	border: 0;
+	border-radius: 16px;
+	overflow: hidden;
+	box-shadow: 0 18px 45px rgba(15, 23, 42, 0.35);
+}
+
+.banner-img-top {
+	width: 100%;
+	height: 170px;
+	object-fit: cover;
+	display: block;
+}
+
+.attendance_log_field {
+	padding-top: 3%;
 	position: relative;
 }
+
 #company-logo-field {
 	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	color: #ffffff;
 }
-#company-logo-field h4,#company-logo-field img{
-	margin:auto;
+
+#company-logo-field h4 {
+	margin: 0;
+	font-weight: 700;
+	text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
-#log_display{
+
+#company-logo-field img {
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+}
+
+#log_display {
 	font-weight: bold;
-	font-size:17px;
+	font-size: 16px;
+}
+
+@media (max-width: 768px) {
+	div#sidebar {
+		position: static;
+		width: 100%;
+		min-height: auto;
+	}
+	.container-fluid.admin {
+		width: 100%;
+		margin-left: 0;
+		padding: 16px;
+	}
+	.page-hero-grid {
+		flex-direction: column;
+		text-align: center;
+	}
+	.page-hero-img {
+		width: 100%;
+		height: 150px;
+	}
 }

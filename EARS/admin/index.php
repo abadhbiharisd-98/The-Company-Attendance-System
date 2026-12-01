@@ -23,19 +23,23 @@ $dbDriver    = isset($db) ? strtoupper($db->getDriver()) : 'NONE';
 			<div class="row">
 				<div class="col-md-6 offset-md-3">
 					<div class="card login-field">
-						<div class="card-header d-flex justify-content-between align-items-center">
-							<h4 class="mb-0">Login</h4>
-							<small class="text-muted">Employee Attendance System</small>
+						<img src="../assets/img/dashboard_banner.jpg" alt="Employee Attendance System" class="banner-img-top" />
+						<div class="card-header bg-white d-flex justify-content-between align-items-center">
+							<div class="d-flex align-items-center">
+								<img src="../assets/img/brand_logo.jpg" alt="Logo" style="width:32px;height:32px;border-radius:8px;margin-right:10px;" />
+								<h4 class="mb-0 font-weight-bold">Admin Login</h4>
+							</div>
+							<small class="text-muted">Attendance Portal</small>
 						</div>
 						<div class="card-body">
 							<div id="login-msg"></div>
 							<form id="login-frm" autocomplete="off">
 								<div class="form-group">
-									<label class="control-label">Username:</label>
+									<label class="control-label font-weight-bold">Username:</label>
 									<input type="text" name="username" id="username" class="form-control" placeholder="admin" required />
 								</div>
 								<div class="form-group">
-									<label class="control-label">Password:</label>
+									<label class="control-label font-weight-bold">Password:</label>
 									<div class="input-group">
 										<input type="password" maxlength="50" name="password" id="password" class="form-control" placeholder="admin123" required />
 										<div class="input-group-append">
@@ -45,8 +49,7 @@ $dbDriver    = isset($db) ? strtoupper($db->getDriver()) : 'NONE';
 										</div>
 									</div>
 								</div>
-								<br />
-								<button type="submit" class="btn btn-primary btn-block">Login <i class="fa fa-arrow-right"></i></button>
+								<button type="submit" class="btn btn-primary btn-block btn-lg mt-3">Login <i class="fa fa-arrow-right ml-1"></i></button>
 							</form>
 						</div>
 						<div class="card-footer d-flex justify-content-between align-items-center bg-light">
