@@ -1,5 +1,6 @@
 <?php
 require_once 'db_connect.php';
+ears_require_api_auth();
 
 if (!$conn) {
 	echo json_encode(array('status' => 0, 'msg' => 'Database connection unavailable.'));

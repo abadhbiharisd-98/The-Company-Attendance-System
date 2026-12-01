@@ -1,13 +1,13 @@
-<!DOCTYPE html>
 <?php
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
-	}
-	if (isset($_SESSION['login_id'])) {
-		header('Location: home.php');
-		exit;
-	}
+if (session_status() === PHP_SESSION_NONE) {
+	session_start();
+}
+if (isset($_SESSION['login_id'])) {
+	header('Location: home.php');
+	exit;
+}
 ?>
+<!DOCTYPE html>
 <html lang="en">
 	<head>
 		<title>Admin Login | Employee Attendance Record System</title>
@@ -21,8 +21,8 @@
 				<div class="col-md-6 offset-md-3">
 					<div class="card login-field">
 						<div class="card-header d-flex justify-content-between align-items-center">
-							<h4 class="mb-0">Admin Login</h4>
-							<a href="../index.php" class="btn btn-sm btn-outline-secondary">Attendance Kiosk</a>
+							<h4 class="mb-0">Login</h4>
+							<small class="text-muted">Employee Attendance System</small>
 						</div>
 						<div class="card-body">
 							<div id="login-msg"></div>
@@ -40,7 +40,7 @@
 							</form>
 						</div>
 						<div class="card-footer text-center bg-light">
-							<small><a href="../db_setup.php">Database Health &amp; 1-Click Installer</a></small>
+							<small><a href="../db_setup.php">Database Health &amp; Setup</a></small>
 						</div>
 					</div>
 				</div>

@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Enable required Apache modules (mod_rewrite & mod_headers)
 RUN a2enmod rewrite headers
 
+# Configure PHP output buffering and safe error logging for production
+RUN printf "output_buffering = 4096\ndisplay_errors = Off\nlog_errors = On\nsession.use_strict_mode = 1\nsession.cookie_httponly = 1\n" > /usr/local/etc/php/conf.d/ears.ini
+
 # Configure Apache for Render reverse proxy & .htaccess support
 RUN printf "ServerName localhost\nUseCanonicalName Off\nUseCanonicalPhysicalPort Off\n" > /etc/apache2/conf-available/render-proxy.conf \
     && a2enconf render-proxy \

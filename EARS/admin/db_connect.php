@@ -294,6 +294,18 @@ function ears_is_result($qry)
     return ($qry instanceof mysqli_result) || ($qry instanceof CompatMysqliResult);
 }
 
+function ears_require_api_auth()
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!isset($_SESSION['login_id'])) {
+        http_response_code(401);
+        echo json_encode(array('status' => 0, 'msg' => 'Unauthorized. Please login first.'));
+        exit;
+    }
+}
+
 class Database
 {
     private $host;

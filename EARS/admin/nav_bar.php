@@ -15,6 +15,11 @@
 		</a>
 	</div>
 	<div id="sidebar-field">
+		<a href="../kiosk.php" class="sidebar-item">
+			<div class="sidebar-icon"><i class="fa fa-clock-o"></i></div> Attendance Kiosk
+		</a>
+	</div>
+	<div id="sidebar-field">
 		<a href="employee.php" class="sidebar-item">
 			<div class="sidebar-icon"><i class="fa fa-columns"></i></div> Employee
 		</a>

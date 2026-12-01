@@ -1,5 +1,6 @@
 <?php
 require_once 'db_connect.php';
+ears_require_api_auth();
 
 $data = array();
 if (!$conn) {

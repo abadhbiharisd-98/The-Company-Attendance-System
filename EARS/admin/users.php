@@ -1,7 +1,7 @@
-<!DOCTYPE html>
 <?php
 	require_once 'auth.php';
 ?>
+<!DOCTYPE html>
 <html lang="en">
 	<head>
 		<title>Users | Employee Attendance Record System</title>
