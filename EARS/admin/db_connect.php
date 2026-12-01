@@ -391,12 +391,12 @@ class Database
                 $this->autoBootstrapMysql();
                 return;
             }
-            if ($driverPref === 'mysql' || $hasRemoteMysqlCreds) {
+            if ($driverPref === 'mysql') {
                 return;
             }
         }
 
-        // Built-in Zero-Config SQLite fallback when no remote MySQL credentials are configured
+        // Built-in Zero-Config SQLite fallback when MySQL is not configured or unreachable in auto mode
         if ($driverPref === 'sqlite' || $driverPref === 'auto') {
             $this->connectSqlite();
         }

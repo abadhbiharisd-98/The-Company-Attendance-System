@@ -6,6 +6,9 @@ if (isset($_SESSION['login_id'])) {
 	header('Location: home.php');
 	exit;
 }
+require_once 'db_connect.php';
+$dbConnected = isset($db) && $db->isConnected();
+$dbDriver    = isset($db) ? strtoupper($db->getDriver()) : 'NONE';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -26,20 +29,28 @@ if (isset($_SESSION['login_id'])) {
 						</div>
 						<div class="card-body">
 							<div id="login-msg"></div>
-							<form id="login-frm">
+							<form id="login-frm" autocomplete="off">
 								<div class="form-group">
 									<label class="control-label">Username:</label>
-									<input type="text" name="username" class="form-control" required />
+									<input type="text" name="username" id="username" class="form-control" placeholder="admin" required />
 								</div>
 								<div class="form-group">
 									<label class="control-label">Password:</label>
-									<input type="password" maxlength="50" name="password" class="form-control" required />
+									<div class="input-group">
+										<input type="password" maxlength="50" name="password" id="password" class="form-control" placeholder="admin123" required />
+										<div class="input-group-append">
+											<button class="btn btn-outline-secondary" type="button" id="toggle-pw" title="Show/Hide Password">
+												<i class="fa fa-eye"></i>
+											</button>
+										</div>
+									</div>
 								</div>
 								<br />
 								<button type="submit" class="btn btn-primary btn-block">Login <i class="fa fa-arrow-right"></i></button>
 							</form>
 						</div>
-						<div class="card-footer text-center bg-light">
+						<div class="card-footer d-flex justify-content-between align-items-center bg-light">
+							<small class="text-muted">DB: <strong><?php echo $dbConnected ? htmlspecialchars($dbDriver, ENT_QUOTES, 'UTF-8') . ' READY' : 'DISCONNECTED'; ?></strong></small>
 							<small><a href="../db_setup.php">Database Health &amp; Setup</a></small>
 						</div>
 					</div>
@@ -55,6 +66,13 @@ if (isset($_SESSION['login_id'])) {
 			var loginEndpoint = inAdminDir ? 'login.php' : 'admin/login.php';
 			var homeEndpoint = inAdminDir ? 'home.php' : 'admin/home.php';
 
+			$('#toggle-pw').click(function(){
+				var $pw = $('#password');
+				var isPw = $pw.attr('type') === 'password';
+				$pw.attr('type', isPw ? 'text' : 'password');
+				$(this).find('i').toggleClass('fa-eye fa-eye-slash');
+			});
+
 			$('#login-frm').submit(function(e){
 				e.preventDefault();
 				$('#login-msg').html('');
@@ -65,10 +83,10 @@ if (isset($_SESSION['login_id'])) {
 					url: loginEndpoint,
 					method: 'POST',
 					data: $(this).serialize(),
-					error: function(err){
-						console.log(err);
+					error: function(xhr){
+						console.log(xhr);
 						$btn.prop('disabled', false);
-						$('#login-msg').html('<div class="alert alert-danger">Connection error while signing in.</div>');
+						$('#login-msg').html('<div class="alert alert-danger">Connection error (HTTP ' + (xhr.status || 0) + ') while signing in.</div>');
 					},
 					success: function(resp){
 						var trimmed = String(resp).trim();
@@ -76,14 +94,18 @@ if (isset($_SESSION['login_id'])) {
 							window.location.replace(homeEndpoint);
 						} else {
 							$btn.prop('disabled', false);
-							var errText = 'Invalid username or password.';
+							var errText = '';
 							try {
 								var parsed = JSON.parse(trimmed);
 								if (parsed && parsed.msg) {
 									errText = parsed.msg;
 								}
 							} catch (e) {}
-							$('#login-msg').html('<div class="alert alert-danger">' + errText + '</div>');
+							if (!errText) {
+								errText = 'Unexpected server response: ' + (trimmed ? trimmed.substring(0, 120) : '(empty)');
+							}
+							$('#login-msg').html('<div class="alert alert-danger"></div>');
+							$('#login-msg .alert').text(errText);
 						}
 					}
 				});
