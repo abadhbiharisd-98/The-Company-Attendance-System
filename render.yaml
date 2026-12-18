@@ -8,17 +8,13 @@ services:
     envVars:
       - key: PORT
         value: "10000"
-      - key: DB_SERVER
+      - key: DB_DRIVER
+        value: d1
+      - key: CF_ACCOUNT_ID
         sync: false
-      - key: DB_PORT
+      - key: CF_D1_DATABASE_ID
         sync: false
-      - key: DB_USERNAME
+      - key: CF_API_TOKEN
         sync: false
-      - key: DB_PASSWORD
-        sync: false
-      - key: DB_NAME
-        value: defaultdb
-      - key: DB_SSL
-        value: "true"
       - key: BASE_URL
         sync: false

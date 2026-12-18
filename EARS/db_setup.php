@@ -13,6 +13,16 @@ $importDone   = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'import') {
     if (!$connected || !$conn) {
         $importErrors[] = 'Cannot import: No active database connection.';
+    } elseif ($driver === 'd1' && $conn instanceof CloudflareD1Mysqli) {
+        $freshReset = !empty($_POST['fresh_reset']);
+        if ($conn->seedIfEmpty($freshReset)) {
+            $importLogs[] = $freshReset
+                ? 'Dropped and re-seeded Cloudflare D1 tables (ears_attendance, ears_employee, ears_users) from database/attendance.d1.sql.'
+                : 'Verified and seeded Cloudflare D1 tables (ears_attendance, ears_employee, ears_users) from database/attendance.d1.sql.';
+            $importDone = true;
+        } else {
+            $importErrors[] = 'Cloudflare D1 import failed: ' . ($conn->error ?: 'Unknown error');
+        }
     } elseif ($driver === 'sqlite' && $conn instanceof CompatMysqli) {
         $freshReset = !empty($_POST['fresh_reset']);
         $conn->seedIfEmpty($freshReset);
@@ -74,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-$sslCipher     = ($driver === 'sqlite') ? 'N/A (Local Built-in SQLite)' : 'Not Active';
+$sslCipher     = ($driver === 'd1') ? 'HTTPS TLS (Cloudflare API)' : (($driver === 'sqlite') ? 'N/A (Local Built-in SQLite)' : 'Not Active');
 $dbVersion     = 'N/A';
 $tablesFound   = array();
 $tableCounts   = array();
@@ -146,18 +156,28 @@ $allTablesReady = in_array('ears_users', $tablesFound, true)
     <div class="card setup-card">
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
             <div>
-                <h4 class="mb-0">Database Setup &amp; Aiven Cloud MySQL Importer</h4>
+                <h4 class="mb-0">Database Setup &amp; Cloudflare D1 Importer</h4>
                 <small class="text-light">Employee Attendance Record System (PHP <?php echo htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8'); ?>)</small>
             </div>
             <span class="badge <?php echo $connected ? 'badge-success' : 'badge-danger'; ?> badge-lg">
-                <?php echo $connected ? ($driver === 'sqlite' ? 'SQLITE READY' : 'AIVEN MYSQL CONNECTED') : 'DB DISCONNECTED'; ?>
+                <?php
+                    if (!$connected) {
+                        echo 'DB DISCONNECTED';
+                    } elseif ($driver === 'd1') {
+                        echo 'CLOUDFLARE D1 CONNECTED';
+                    } elseif ($driver === 'sqlite') {
+                        echo 'SQLITE READY';
+                    } else {
+                        echo 'MYSQL CONNECTED';
+                    }
+                ?>
             </span>
         </div>
 
         <div class="card-body">
             <?php if ($driver === 'sqlite'): ?>
                 <div class="alert alert-info">
-                    <strong>Zero-Config Built-in Database Active:</strong> Because no external <code>DB_SERVER</code> environment variable is set, the app is running seamlessly on its built-in SQLite database (<code>database/attendance.sqlite</code>). To switch to <strong>Aiven Cloud MySQL</strong> anytime, just add <code>DB_SERVER</code>, <code>DB_PORT</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, and <code>DB_NAME</code> in Render Environment Variables.
+                    <strong>Zero-Config Built-in Database Active:</strong> Because no external <code>CF_D1_DATABASE_ID</code> or <code>DB_SERVER</code> environment variable is set, the app is running on its built-in SQLite database (<code>database/attendance.sqlite</code>). To switch to <strong>Cloudflare D1</strong>, add <code>CF_ACCOUNT_ID</code>, <code>CF_D1_DATABASE_ID</code>, and <code>CF_API_TOKEN</code> in Render Environment Variables.
                 </div>
             <?php endif; ?>
 
@@ -183,25 +203,25 @@ $allTablesReady = in_array('ears_users', $tablesFound, true)
                 <tbody>
                     <tr>
                         <th style="width: 30%;">Active DB Engine</th>
-                        <td class="mono"><?php echo $driver === 'sqlite' ? 'Built-in SQLite (Fallback)' : 'MySQL / Aiven Cloud MySQL'; ?></td>
+                        <td class="mono"><?php echo $driver === 'd1' ? 'Cloudflare D1 (Serverless SQLite)' : ($driver === 'sqlite' ? 'Built-in SQLite (Fallback)' : 'MySQL'); ?></td>
                     </tr>
                     <tr>
-                        <th>DB Server (<code>DB_SERVER</code>)</th>
+                        <th>DB Host / Endpoint</th>
                         <td class="mono"><?php echo htmlspecialchars($cfg['host'], ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <tr>
-                        <th>DB Port (<code>DB_PORT</code>)</th>
+                        <th>DB Port</th>
                         <td class="mono"><?php echo $driver === 'sqlite' ? 'N/A (File DB)' : (int) $cfg['port']; ?></td>
                     </tr>
                     <tr>
-                        <th>Database Name (<code>DB_NAME</code>)</th>
+                        <th>Database ID / Name</th>
                         <td class="mono"><?php echo htmlspecialchars($cfg['database'], ENT_QUOTES, 'UTF-8'); ?></td>
                     </tr>
                     <tr>
-                        <th>SSL Encryption (<code>DB_SSL</code>)</th>
+                        <th>Transport Security</th>
                         <td>
                             <span class="badge <?php echo $cfg['ssl'] ? 'badge-info' : 'badge-secondary'; ?>">
-                                <?php echo $cfg['ssl'] ? 'ENABLED (MYSQLI_CLIENT_SSL)' : ($driver === 'sqlite' ? 'LOCAL FILE DB' : 'DISABLED'); ?>
+                                <?php echo $cfg['ssl'] ? ($driver === 'd1' ? 'ENABLED (HTTPS TLS)' : 'ENABLED (MYSQLI_CLIENT_SSL)') : ($driver === 'sqlite' ? 'LOCAL FILE DB' : 'DISABLED'); ?>
                             </span>
                         </td>
                     </tr>
@@ -275,7 +295,7 @@ $allTablesReady = in_array('ears_users', $tablesFound, true)
                     </label>
                 </div>
                 <button type="submit" class="btn btn-primary" <?php echo $connected ? '' : 'disabled'; ?>>
-                    Import <code>database/attendance.sql</code> Now
+                    Import <?php echo $driver === 'd1' ? '<code>database/attendance.d1.sql</code>' : '<code>database/attendance.sql</code>'; ?> Now
                 </button>
             </form>
         </div>

@@ -1,7 +1,8 @@
 FROM php:8.2-apache
 
-# Install system dependencies for GD and Zip PHP extensions
+# Install system dependencies for GD, Zip, and HTTPS CA certificates
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     libfreetype6-dev \
     libjpeg62-turbo-dev \
     libpng-dev \

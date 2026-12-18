@@ -1,8 +1,9 @@
 <?php
 /**
  * Database Connection & Environment Configuration
- * - Primary: Aiven Cloud MySQL (SSL + 5-digit custom port + auto-schema bootstrap)
- * - Fallback: Built-in Zero-Config SQLite (database/attendance.sqlite) when no MySQL server is configured
+ * - Primary: Cloudflare D1 (Serverless SQLite over HTTPS REST API)
+ * - Optional: MySQL / Aiven Cloud MySQL (when DB_SERVER is configured and D1 is not)
+ * - Fallback: Built-in Zero-Config SQLite (database/attendance.sqlite) when no cloud DB is configured
  * - PHP 8.2+ compatible
  */
 
@@ -289,6 +290,329 @@ class CompatMysqli
     }
 }
 
+class CloudflareD1Stmt
+{
+    private $d1;
+    private $sql;
+    private $params = array();
+    private $rows = null;
+    public $error = '';
+    public $errno = 0;
+
+    public function __construct(CloudflareD1Mysqli $d1, $sql)
+    {
+        $this->d1  = $d1;
+        $this->sql = $sql;
+    }
+
+    public function bind_param($types, &...$vars)
+    {
+        $this->params = array();
+        foreach ($vars as $val) {
+            $this->params[] = $val;
+        }
+        return true;
+    }
+
+    public function execute()
+    {
+        $res = $this->d1->executeD1($this->sql, $this->params);
+        if ($res === false) {
+            $this->error = $this->d1->error;
+            $this->errno = $this->d1->errno;
+            $this->rows  = null;
+            return false;
+        }
+        $this->rows = $res;
+        return true;
+    }
+
+    public function get_result()
+    {
+        if ($this->rows === null) {
+            return false;
+        }
+        return new CompatMysqliResult($this->rows);
+    }
+
+    public function close()
+    {
+        $this->rows = null;
+        return true;
+    }
+}
+
+class CloudflareD1Mysqli
+{
+    private $accountId;
+    private $databaseId;
+    private $apiToken;
+    private $endpoint;
+    public $connect_errno = 0;
+    public $connect_error = '';
+    public $error = '';
+    public $errno = 0;
+    public $affected_rows = 0;
+    public $insert_id = 0;
+
+    public function __construct($accountId, $databaseId, $apiToken)
+    {
+        $this->accountId  = trim((string) $accountId);
+        $this->databaseId = trim((string) $databaseId);
+        $this->apiToken   = trim((string) $apiToken);
+        $this->endpoint   = 'https://api.cloudflare.com/client/v4/accounts/'
+            . rawurlencode($this->accountId)
+            . '/d1/database/'
+            . rawurlencode($this->databaseId)
+            . '/query';
+    }
+
+    public function executeD1($sql, array $params = array())
+    {
+        $this->error = '';
+        $this->errno = 0;
+
+        $payloadArr = array('sql' => (string) $sql);
+        if (!empty($params)) {
+            $payloadArr['params'] = array_values($params);
+        }
+
+        $payload = json_encode($payloadArr);
+        if ($payload === false) {
+            $this->error = 'Failed to encode SQL payload as JSON.';
+            $this->errno = 2000;
+            return false;
+        }
+
+        $rawResponse = false;
+        $httpCode    = 0;
+        $transportErr = '';
+
+        if (function_exists('curl_init')) {
+            $ch = curl_init($this->endpoint);
+            curl_setopt_array($ch, array(
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => $payload,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TIMEOUT        => 25,
+                CURLOPT_HTTPHEADER     => array(
+                    'Authorization: Bearer ' . $this->apiToken,
+                    'Content-Type: application/json',
+                ),
+            ));
+            $rawResponse = curl_exec($ch);
+            if ($rawResponse === false) {
+                $transportErr = curl_error($ch);
+            }
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        } else {
+            $context = stream_context_create(array(
+                'http' => array(
+                    'method'        => 'POST',
+                    'header'        => "Authorization: Bearer {$this->apiToken}\r\nContent-Type: application/json\r\n",
+                    'content'       => $payload,
+                    'timeout'       => 25,
+                    'ignore_errors' => true,
+                ),
+            ));
+            $rawResponse = @file_get_contents($this->endpoint, false, $context);
+            if ($rawResponse === false) {
+                $transportErr = 'HTTP request to Cloudflare D1 API failed.';
+            }
+            if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+                $httpCode = (int) $m[1];
+            }
+        }
+
+        if ($rawResponse === false) {
+            $this->error = $transportErr !== '' ? $transportErr : 'Unable to reach Cloudflare D1 API.';
+            $this->errno = 2002;
+            return false;
+        }
+
+        $decoded = json_decode($rawResponse, true);
+        if (!is_array($decoded)) {
+            $this->error = 'Invalid JSON response from Cloudflare D1 (HTTP ' . $httpCode . ').';
+            $this->errno = 2003;
+            return false;
+        }
+
+        if (empty($decoded['success'])) {
+            $errMsg  = 'Cloudflare D1 query failed (HTTP ' . $httpCode . ').';
+            $errCode = $httpCode > 0 ? $httpCode : 1;
+            if (!empty($decoded['errors'][0])) {
+                $errMsg  = (string) ($decoded['errors'][0]['message'] ?? $errMsg);
+                $errCode = (int) ($decoded['errors'][0]['code'] ?? $errCode);
+            }
+            $this->error = $errMsg;
+            $this->errno = $errCode;
+            return false;
+        }
+
+        $first = $decoded['result'][0] ?? array();
+        if (isset($first['success']) && !$first['success']) {
+            $this->error = (string) ($first['error'] ?? 'Cloudflare D1 statement failed.');
+            $this->errno = 1;
+            return false;
+        }
+
+        $meta = $first['meta'] ?? array();
+        $this->affected_rows = (int) ($meta['changes'] ?? 0);
+        $this->insert_id     = (int) ($meta['last_row_id'] ?? 0);
+
+        $rows = $first['results'] ?? array();
+        return is_array($rows) ? $rows : array();
+    }
+
+    public function seedIfEmpty($forceReset = false)
+    {
+        if ($forceReset) {
+            foreach (array('ears_attendance', 'ears_employee', 'ears_users') as $tbl) {
+                if ($this->query("DROP TABLE IF EXISTS `{$tbl}`") === false) {
+                    return false;
+                }
+            }
+        } else {
+            $tblRes = $this->query('SHOW TABLES');
+            if ($tblRes === false) {
+                return false;
+            }
+            $existing = array();
+            while ($row = $tblRes->fetch_row()) {
+                $existing[] = $row[0];
+            }
+            $hasAll = in_array('ears_users', $existing, true)
+                && in_array('ears_employee', $existing, true)
+                && in_array('ears_attendance', $existing, true);
+            if ($hasAll) {
+                return true;
+            }
+        }
+
+        $d1SqlPath = dirname(__DIR__) . '/database/attendance.d1.sql';
+        if (file_exists($d1SqlPath)) {
+            $rawSql = file_get_contents($d1SqlPath);
+            if ($rawSql !== false) {
+                foreach (Database::splitSql($rawSql) as $stmt) {
+                    if ($this->query($stmt) === false) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+
+        $fallbackStmts = array(
+            "CREATE TABLE IF NOT EXISTS `ears_employee` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `employee_no` TEXT NOT NULL UNIQUE,
+                `firstname` TEXT NOT NULL,
+                `middlename` TEXT NOT NULL DEFAULT '',
+                `lastname` TEXT NOT NULL,
+                `department` TEXT NOT NULL,
+                `position` TEXT NOT NULL
+            )",
+            "CREATE TABLE IF NOT EXISTS `ears_attendance` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `employee_id` INTEGER NOT NULL,
+                `log_type` INTEGER NOT NULL,
+                `datetime_log` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `date_updated` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )",
+            "CREATE INDEX IF NOT EXISTS `idx_ears_attendance_employee` ON `ears_attendance` (`employee_id`)",
+            "CREATE TABLE IF NOT EXISTS `ears_users` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `username` TEXT NOT NULL UNIQUE,
+                `password` TEXT NOT NULL,
+                `firstname` TEXT NOT NULL,
+                `lastname` TEXT NOT NULL
+            )",
+            "INSERT OR IGNORE INTO `ears_users` (`id`, `username`, `password`, `firstname`, `lastname`) VALUES
+            (1, 'admin', 'admin123', 'Admin', 'Administrator'),
+            (2, 'Sample', 'sample123', 'Sample', 'Sample')",
+        );
+
+        foreach ($fallbackStmts as $stmt) {
+            if ($this->query($stmt) === false) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public function query($sql)
+    {
+        $this->error         = '';
+        $this->errno         = 0;
+        $this->affected_rows = 0;
+
+        $trimmed = trim((string) $sql);
+        $upper   = strtoupper($trimmed);
+
+        if ($trimmed === '') {
+            return true;
+        }
+
+        if (preg_match('/^SHOW\s+TABLES/i', $trimmed)) {
+            $rows = $this->executeD1("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name");
+            return $rows === false ? false : new CompatMysqliResult($rows);
+        }
+
+        if (preg_match('/^SHOW\s+STATUS/i', $trimmed)) {
+            return new CompatMysqliResult(array());
+        }
+
+        if (preg_match('/^SELECT\s+VERSION\s*\(\s*\)(?:\s+AS\s+`?([a-zA-Z0-9_]+)`?)?\s*;?$/i', $trimmed, $m)) {
+            $alias = !empty($m[1]) ? $m[1] : 'VERSION()';
+            return new CompatMysqliResult(array(array($alias => 'Cloudflare D1 (SQLite)')));
+        }
+
+        if (strpos($upper, 'SET ') === 0 || $upper === 'START TRANSACTION' || $upper === 'COMMIT' || $upper === 'BEGIN') {
+            return true;
+        }
+
+        $execSql = preg_replace('/^INSERT\s+IGNORE\s+INTO\s+/i', 'INSERT OR IGNORE INTO ', $trimmed);
+        $rows    = $this->executeD1($execSql);
+        if ($rows === false) {
+            return false;
+        }
+
+        if (preg_match('/^(SELECT|PRAGMA|WITH|EXPLAIN)\b/i', $execSql)) {
+            return new CompatMysqliResult($rows);
+        }
+
+        return true;
+    }
+
+    public function prepare($sql)
+    {
+        return new CloudflareD1Stmt($this, $sql);
+    }
+
+    public function real_escape_string($str)
+    {
+        return str_replace(array("\0", "'"), array('', "''"), (string) $str);
+    }
+
+    public function ping()
+    {
+        $res = $this->executeD1('SELECT 1 AS ok');
+        return $res !== false;
+    }
+
+    public function set_charset($charset)
+    {
+        return true;
+    }
+
+    public function close()
+    {
+        return true;
+    }
+}
+
 function ears_is_result($qry)
 {
     return ($qry instanceof mysqli_result) || ($qry instanceof CompatMysqliResult);
@@ -308,6 +632,9 @@ function ears_require_api_auth()
 
 class Database
 {
+    private $cfAccountId;
+    private $cfDatabaseId;
+    private $cfApiToken;
     private $host;
     private $port;
     private $username;
@@ -316,12 +643,16 @@ class Database
     private $useSsl;
     private $sslCa;
     private $baseUrl;
-    private $driver = 'mysql';
+    private $driver = 'd1';
     private $conn = null;
     private $lastError = '';
 
     public function __construct()
     {
+        $this->cfAccountId  = trim((string) $this->getEnv('CF_ACCOUNT_ID', ''));
+        $this->cfDatabaseId = trim((string) $this->getEnv('CF_D1_DATABASE_ID', ''));
+        $this->cfApiToken   = trim((string) $this->getEnv('CF_API_TOKEN', ''));
+
         $this->host     = trim((string) $this->getEnv('DB_SERVER', $this->getEnv('DB_HOST', '')));
         $this->port     = (int) $this->getEnv('DB_PORT', '3306');
         $this->username = $this->getEnv('DB_USERNAME', $this->getEnv('DB_USER', 'root'));
@@ -381,9 +712,17 @@ class Database
     private function connect()
     {
         $driverPref = strtolower((string) $this->getEnv('DB_DRIVER', 'auto'));
+        $hasD1Creds = ($this->cfAccountId !== '' && $this->cfDatabaseId !== '' && $this->cfApiToken !== '');
         $hasRemoteMysqlCreds = ($this->host !== '' && $this->host !== 'localhost' && $this->host !== '127.0.0.1' && $this->password !== '');
 
-        // If external MySQL (e.g. Aiven) is configured with credentials or forced, try MySQL first
+        // Primary: Cloudflare D1 when CF_* credentials are provided or DB_DRIVER=d1
+        if ($driverPref === 'd1' || $driverPref === 'cloudflare' || ($driverPref === 'auto' && $hasD1Creds)) {
+            $this->driver = 'd1';
+            $this->connectD1();
+            return;
+        }
+
+        // Optional: External MySQL when configured without D1
         if ($driverPref === 'mysql' || ($driverPref === 'auto' && $hasRemoteMysqlCreds)) {
             $mysqlHost = $this->host !== '' ? $this->host : 'localhost';
             if ($this->connectMysql($mysqlHost)) {
@@ -396,10 +735,36 @@ class Database
             }
         }
 
-        // Built-in Zero-Config SQLite fallback when MySQL is not configured or unreachable in auto mode
+        // Built-in Zero-Config SQLite fallback when no cloud database is configured
         if ($driverPref === 'sqlite' || $driverPref === 'auto') {
             $this->connectSqlite();
         }
+    }
+
+    private function connectD1()
+    {
+        if ($this->cfAccountId === '' || $this->cfDatabaseId === '' || $this->cfApiToken === '') {
+            $this->conn      = null;
+            $this->lastError = 'Missing Cloudflare D1 credentials (CF_ACCOUNT_ID, CF_D1_DATABASE_ID, CF_API_TOKEN).';
+            return false;
+        }
+
+        $d1 = new CloudflareD1Mysqli($this->cfAccountId, $this->cfDatabaseId, $this->cfApiToken);
+        $flagFile = sys_get_temp_dir() . '/ears_d1_boot_' . md5($this->cfAccountId . ':' . $this->cfDatabaseId) . '.flag';
+
+        if (!file_exists($flagFile)) {
+            if (!$d1->seedIfEmpty(false)) {
+                $this->conn      = null;
+                $this->lastError = $d1->error !== '' ? $d1->error : 'Unable to connect to Cloudflare D1.';
+                return false;
+            }
+            @file_put_contents($flagFile, (string) time());
+        }
+
+        $this->conn      = $d1;
+        $this->driver    = 'd1';
+        $this->lastError = '';
+        return true;
     }
 
     private function connectMysql($mysqlHost)
@@ -609,7 +974,7 @@ class Database
         if ($this->conn instanceof mysqli) {
             return $this->conn->connect_errno === 0;
         }
-        return $this->conn instanceof CompatMysqli;
+        return ($this->conn instanceof CloudflareD1Mysqli) || ($this->conn instanceof CompatMysqli);
     }
 
     public function getLastError()
@@ -619,6 +984,18 @@ class Database
 
     public function getConfigSummary()
     {
+        if ($this->driver === 'd1') {
+            return array(
+                'driver'     => 'd1',
+                'host'       => 'api.cloudflare.com (Cloudflare D1)',
+                'port'       => 443,
+                'database'   => $this->cfDatabaseId,
+                'account_id' => $this->cfAccountId,
+                'ssl'        => true,
+                'base_url'   => $this->baseUrl,
+            );
+        }
+
         $isSqlite = ($this->driver === 'sqlite');
         return array(
             'driver'   => $this->driver,
